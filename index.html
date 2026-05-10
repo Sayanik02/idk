@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>For You</title>
+    <style>
+        /* --- TYPOGRAPHY & RESET --- */
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;1,400&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-color: #050505;
+            color: #ffffff;
+            font-family: 'Cormorant Garamond', serif;
+            overflow-x: hidden;
+        }
+
+        /* --- THE SKIES (Crossfaded via Scroll) --- */
+        .sky {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 0; transition: opacity 0.1s ease-out; /* Kept short so JS handles the smooth fade */
+        }
+        
+        #sky-dawn { background: linear-gradient(to bottom, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); z-index: 1; }
+        #sky-twilight { background: linear-gradient(to bottom, #301847 0%, #C12A45 50%, #F57A51 100%); z-index: 2; opacity: 0; }
+        #sky-night { background: linear-gradient(to bottom, #020111 10%, #20124d 100%); z-index: 3; opacity: 0; }
+        
+        .stars {
+            width: 2px; height: 2px; background: transparent;
+            box-shadow: 20px 30px #FFF, 150px 80px #FFF, 80px 200px #FFF, 250px 300px #FFF, 320px 100px #FFF, 50px 400px #FFF, 350px 500px #FFF, 200px 600px #FFF, 100px 700px #FFF;
+            position: absolute; border-radius: 50%; opacity: 0.6;
+        }
+
+        #sky-sunrise { background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%); z-index: 4; opacity: 0; }
+
+        /* --- THE CHANGING SCENES (Foreground Silhouettes) --- */
+        .scene-layer {
+            position: fixed; bottom: -5px; left: 0; width: 100vw;
+            z-index: 5; pointer-events: none;
+        }
+        .scene-layer svg { width: 100%; height: auto; display: block; }
+        
+        #scene-hills svg { fill: #3a1c1d; } /* Dawn colors */
+        #scene-mountains { opacity: 0; }
+        #scene-mountains svg { fill: #1a0f2e; } /* Twilight colors */
+        #scene-ocean { opacity: 0; }
+        #scene-ocean svg { fill: #050505; } /* Night colors */
+        #scene-temple { opacity: 0; }
+        #scene-temple svg { fill: #112236; } /* Sunrise colors */
+
+        /* --- THE TEXT CONTENT --- */
+        #content-wrapper {
+            position: relative; z-index: 10; width: 100%;
+        }
+        
+        section {
+            min-height: 120vh;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 0 30px; text-align: center;
+        }
+
+        h1 { font-family: 'Cinzel', serif; font-size: 8vw; letter-spacing: 2px; margin-bottom: 20px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        p { font-size: 1.5rem; line-height: 1.6; color: rgba(255, 255, 255, 0.9); text-shadow: 0 2px 10px rgba(0,0,0,0.5); max-width: 500px; }
+
+        /* --- TEXT REVEAL ANIMATION --- */
+        .reveal { opacity: 0; transform: translateY(40px); transition: all 1.5s ease-out; }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+
+        /* --- THE ENTRY SCREEN --- */
+        #enter-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #050505; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 2s ease;
+        }
+        .rune { font-family: 'Cinzel', serif; font-size: 4rem; color: #FFD700; animation: pulse 2s infinite alternate; cursor: pointer; margin-bottom: 20px; }
+        .tap-text { font-family: 'Cormorant Garamond', serif; font-size: 1.2rem; color: #888; letter-spacing: 3px; text-transform: uppercase; }
+
+        @keyframes pulse { 0% { opacity: 0.4; text-shadow: 0 0 10px #FFD700; } 100% { opacity: 1; text-shadow: 0 0 30px #FFD700; } }
+    </style>
+</head>
+<body>
+
+    <!-- HIDDEN YOUTUBE PLAYER -->
+    <div style="position: absolute; top: -9999px; left: -9999px;">
+        <div id="youtube-audio"></div>
+    </div>
+
+    <!-- ENTRY SCREEN -->
+    <div id="enter-screen">
+        <div class="rune">✧</div>
+        <p class="tap-text">Touch the stone</p>
+    </div>
+
+    <!-- 1. CHANGING SKIES -->
+    <div class="sky" id="sky-dawn"></div>
+    <div class="sky" id="sky-twilight"></div>
+    <div class="sky" id="sky-night"><div class="stars"></div><div class="stars" style="top: 50px; left: 50px;"></div></div>
+    <div class="sky" id="sky-sunrise"></div>
+
+    <!-- 2. CHANGING FOREGROUND SCENES -->
+    <!-- Scene 1: Rolling Hills -->
+    <div class="scene-layer" id="scene-hills">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+            <path d="M0,200 L1000,200 L1000,140 Q800,200 500,100 T0,120 Z"></path>
+        </svg>
+    </div>
+    <!-- Scene 2: Mountains -->
+    <div class="scene-layer" id="scene-mountains">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+            <path d="M0,200 L1000,200 L1000,150 L850,50 L700,120 L550,40 L400,130 L250,20 L100,140 L0,110 Z"></path>
+        </svg>
+    </div>
+    <!-- Scene 3: Ocean Waves -->
+    <div class="scene-layer" id="scene-ocean">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+            <path d="M0,200 L1000,200 L1000,140 Q900,120 800,140 T600,140 T400,140 T200,140 T0,140 Z"></path>
+        </svg>
+    </div>
+    <!-- Scene 4: The Final Temple -->
+    <div class="scene-layer" id="scene-temple">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+            <path d="M0,200 L1000,200 L1000,180 L950,180 L950,190 L850,190 L850,50 L870,50 L870,30 L730,30 L730,50 L750,50 L750,190 L650,190 L650,50 L670,50 L670,30 L530,30 L530,50 L550,50 L550,190 L450,190 L450,50 L470,50 L470,30 L330,30 L330,50 L350,50 L350,190 L250,190 L250,50 L270,50 L270,30 L130,30 L130,50 L150,50 L150,190 L50,190 L50,180 L0,180 Z"></path>
+        </svg>
+    </div>
+
+    <!-- 3. THE SCROLL STORY -->
+    <div id="content-wrapper">
+        <section>
+            <h1 class="reveal">I used to think love was a question...</h1>
+            <p class="reveal">...something you had to ask, and wait for an answer.</p>
+            <p class="reveal" style="font-size: 1rem; color: #fff; margin-top: 50px; opacity: 0.7;">(Scroll slowly)</p>
+        </section>
+
+        <section>
+            <p class="reveal" style="font-size: 2rem;">But as the days turn to night,</p>
+            <p class="reveal" style="font-size: 2rem; margin-top: 20px;">I realized there is no question.</p>
+            <p class="reveal" style="font-size: 2rem; margin-top: 20px;">There is only a quiet truth.</p>
+        </section>
+
+        <section>
+            <p class="reveal">I didn't build this to ask you to be mine.</p>
+            <p class="reveal" style="margin-top: 20px; font-style: italic;">I built this just to leave this thought out in the universe.</p>
+        </section>
+
+        <section>
+            <h1 class="reveal" style="color: #FFD700; font-size: 12vw;">Sayantani</h1>
+            <p class="reveal">Somewhere along the way, I completely became yours.</p>
+        </section>
+        
+        <div style="height: 30vh;"></div>
+    </div>
+
+    <!-- 4. JAVASCRIPT LOGIC -->
+    <script>
+        // YOUTUBE AUDIO LOGIC
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        var player;
+        var videoId = '7gbfDlIs3hg'; // Tumi Ashbe Bole
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('youtube-audio', {
+                height: '1', width: '1', videoId: videoId,
+                playerVars: { 'autoplay': 0, 'controls': 0, 'playsinline': 1, 'loop': 1, 'playlist': videoId }
+            });
+        }
+
+        // ENTRY SCREEN LOGIC
+        const enterScreen = document.getElementById('enter-screen');
+        enterScreen.addEventListener('click', function() {
+            if (player && typeof player.playVideo === 'function') { player.playVideo(); }
+            enterScreen.style.opacity = '0';
+            setTimeout(() => { enterScreen.style.display = 'none'; }, 2000);
+        });
+
+        // SCROLL TIME & STRICT CROSSFADE LOGIC
+        const skyTwilight = document.getElementById('sky-twilight');
+        const skyNight = document.getElementById('sky-night');
+        const skySunrise = document.getElementById('sky-sunrise');
+        
+        const sceneHills = document.getElementById('scene-hills');
+        const sceneMountains = document.getElementById('scene-mountains');
+        const sceneOcean = document.getElementById('scene-ocean');
+        const sceneTemple = document.getElementById('scene-temple');
+
+        window.addEventListener('scroll', () => {
+            let scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+            let scrollProgress = window.scrollY / scrollHeight;
+
+            // --- THE SKIES ---
+            if (scrollProgress > 0.15 && scrollProgress < 0.35) skyTwilight.style.opacity = (scrollProgress - 0.15) / 0.2;
+            else if (scrollProgress <= 0.15) skyTwilight.style.opacity = 0;
+            else skyTwilight.style.opacity = 1;
+
+            if (scrollProgress > 0.45 && scrollProgress < 0.65) skyNight.style.opacity = (scrollProgress - 0.45) / 0.2;
+            else if (scrollProgress <= 0.45) skyNight.style.opacity = 0;
+            else skyNight.style.opacity = 1;
+
+            if (scrollProgress > 0.80 && scrollProgress < 0.95) skySunrise.style.opacity = (scrollProgress - 0.80) / 0.15;
+            else if (scrollProgress <= 0.80) skySunrise.style.opacity = 0;
+            else skySunrise.style.opacity = 1;
+
+            // --- THE SCENES (Strict Dissolve) ---
+            
+            // 1. Hills (Fades out as Mountains fade in)
+            if (scrollProgress < 0.15) sceneHills.style.opacity = 1;
+            else if (scrollProgress < 0.35) sceneHills.style.opacity = 1 - ((scrollProgress - 0.15) / 0.2);
+            else sceneHills.style.opacity = 0;
+
+            // 2. Mountains (Fades in, then fades out as Ocean fades in)
+            if (scrollProgress < 0.15) sceneMountains.style.opacity = 0;
+            else if (scrollProgress < 0.35) sceneMountains.style.opacity = (scrollProgress - 0.15) / 0.2;
+            else if (scrollProgress < 0.45) sceneMountains.style.opacity = 1;
+            else if (scrollProgress < 0.65) sceneMountains.style.opacity = 1 - ((scrollProgress - 0.45) / 0.2);
+            else sceneMountains.style.opacity = 0;
+
+            // 3. Ocean (Fades in, then fades out as Temple fades in)
+            if (scrollProgress < 0.45) sceneOcean.style.opacity = 0;
+            else if (scrollProgress < 0.65) sceneOcean.style.opacity = (scrollProgress - 0.45) / 0.2;
+            else if (scrollProgress < 0.80) sceneOcean.style.opacity = 1;
+            else if (scrollProgress < 0.95) sceneOcean.style.opacity = 1 - ((scrollProgress - 0.80) / 0.15);
+            else sceneOcean.style.opacity = 0;
+
+            // 4. Final Temple (Fades in and stays)
+            if (scrollProgress < 0.80) sceneTemple.style.opacity = 0;
+            else if (scrollProgress < 0.95) sceneTemple.style.opacity = (scrollProgress - 0.80) / 0.15;
+            else sceneTemple.style.opacity = 1;
+        });
+
+        // TEXT REVEAL LOGIC
+        function reveal() {
+            var reveals = document.querySelectorAll(".reveal");
+            for (var i = 0; i < reveals.length; i++) {
+                var windowHeight = window.innerHeight;
+                var elementTop = reveals[i].getBoundingClientRect().top;
+                var elementVisible = 100;
+                if (elementTop < windowHeight - elementVisible) {
+                    reveals[i].classList.add("active");
+                }
+            }
+        }
+        window.addEventListener("scroll", reveal);
+        reveal(); // Trigger on load
+    </script>
+</body>
+</html>
